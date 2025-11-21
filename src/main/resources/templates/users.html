@@ -1,0 +1,46 @@
+<!-- src/main/resources/templates/admin/users.html -->
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Список пользователей</title>
+</head>
+<body>
+<h1>Список пользователей</h1>
+<a th:href="@{/admin/add}">Добавить пользователя</a>
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Имя пользователя</th>
+        <th>Фамилия</th>
+        <th>Возраст</th>
+        <th>Роли</th>
+        <th>Редактировать</th>
+        <th>Удалить</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="user : ${users}">
+        <td th:text="${user.id}"></td>
+        <td th:text="${user.username}"></td>
+        <td th:text="${user.surname}"></td>
+        <td th:text="${user.age}"></td>
+        <!-- Отображение ролей, разделённых запятыми -->
+        <td>
+                <span th:each="role, iterStat : ${user.roles}"
+                      th:text="${role.name}"
+                      th:append="${!iterStat.last} ? ', ' : ''"></span>
+        </td>
+        <td>
+            <a th:href="@{'/admin/edit/' + ${user.id}}">Редактировать</a>
+        </td>
+        <td>
+            <a th:href="@{'/admin/delete/' + ${user.id}}"
+               onclick="return confirm('Вы действительно хотите удалить этого пользователя?');">Удалить</a>
+        </td>
+    </tr>
+    </tbody>
+</table>
+<a th:href="@{/logout}"> Выйти </a>
+</body>
+</html>
