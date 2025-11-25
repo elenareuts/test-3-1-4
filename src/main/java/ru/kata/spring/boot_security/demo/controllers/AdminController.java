@@ -8,6 +8,7 @@ import ru.kata.spring.boot_security.demo.entities.User;
 import ru.kata.spring.boot_security.demo.repositories.RoleRepository;
 import ru.kata.spring.boot_security.demo.service.UserService;
 
+
 import java.util.List;
 
 @Controller
@@ -45,7 +46,7 @@ public class AdminController {
     }
 
     @GetMapping("/edit/{id}")
-    public String editUserForm(@PathVariable("id") int id, Model model) {
+    public String editUserForm(@PathVariable("id") Long id, Model model) {
         User user = userService.findById(id);
         model.addAttribute("user", user);
         List<Role> roles =  roleRepository.findAll();
@@ -60,7 +61,7 @@ public class AdminController {
     }
 
     @GetMapping("/delete/{id}")
-    public String deleteUser(@PathVariable("id") int id) {
+    public String deleteUser(@PathVariable("id") Long id) {
         userService.deleteUserById(id);
         return "redirect:/admin";
     }

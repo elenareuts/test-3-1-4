@@ -7,20 +7,22 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import ru.kata.spring.boot_security.demo.entities.User;
-import ru.kata.spring.boot_security.demo.service.UserService;
+import ru.kata.spring.boot_security.demo.repositories.UserRepository;
+
 
 @Controller
 @RequestMapping("/user")
 public class UserController {
-    private final UserService userService;
 
-    public UserController(UserService userService) {
-        this.userService = userService;
+    private final UserRepository userRepository;
+
+    public UserController( UserRepository userRepository) {
+        this.userRepository = userRepository;
     }
 
     @GetMapping
     public String userPage(@AuthenticationPrincipal UserDetails userDetails, Model model) {
-        User user = userService.findByUsername(userDetails.getUsername());
+        User user = userRepository.findByUsername(userDetails.getUsername());
         model.addAttribute("username", userDetails.getUsername());
         model.addAttribute("surname", user.getSurname());
         model.addAttribute("age", user.getAge());
