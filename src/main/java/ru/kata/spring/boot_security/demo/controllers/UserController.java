@@ -8,26 +8,34 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import ru.kata.spring.boot_security.demo.entities.User;
 import ru.kata.spring.boot_security.demo.repositories.UserRepository;
+import ru.kata.spring.boot_security.demo.service.UserService;
 
+import java.util.List;
 
 @Controller
 @RequestMapping("/user")
 public class UserController {
 
-    private final UserRepository userRepository;
+    private final UserService userService;
 
-    public UserController( UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public UserController(UserService userService) {
+        this.userService = userService;
     }
 
     @GetMapping
     public String userPage(@AuthenticationPrincipal UserDetails userDetails, Model model) {
-        User user = userRepository.findByUsername(userDetails.getUsername());
-        model.addAttribute("username", userDetails.getUsername());
-        model.addAttribute("surname", user.getSurname());
-        model.addAttribute("age", user.getAge());
-        //добавляем в модель данные для домашней страницы
+        // Получаем всех пользователей и находим текущего по username
+        List<User> allUsers = userService.index();
+        User currentUser = null;
 
-        return "home";
+        for (User user : allUsers) {
+            if (user.getUsername().equals(userDetails.getUsername())) {
+                currentUser = user;
+                break;
+            }
+        }
+
+        model.addAttribute("user", currentUser);
+        return "user-page";
     }
 }

@@ -8,13 +8,10 @@ import ru.kata.spring.boot_security.demo.entities.User;
 import java.util.List;
 
 public interface UserService extends UserDetailsService {
-    @Override
-    default UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return null;
-    }
-    public List<User> index();
-    public User findById(Long id);
-    public void addUser(User user);
-    public void updateUser(User user);
-    public void deleteUserById(Long id);
+    User findByUsername(String username);
+    List<User> index();
+    User findById(Long id);
+    void addUser(User user);
+    void updateUser(User user);
+    void deleteUserById(Long id);
 }

@@ -28,6 +28,7 @@ public class UserServiceImpl implements UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
+
     public User findByUsername (String username) {
         return userRepository.findByUsername(username);
     }
@@ -40,10 +41,17 @@ public class UserServiceImpl implements UserService {
             throw new UsernameNotFoundException(String.format("User '%s' not found", username));
         }
 
-        return new org.springframework.security.core.userdetails.User(user.getUsername(), user.getPassword(), mapRolesAuthorities(user.getRoles()));
+        return new org.springframework.security.core.userdetails.User(
+                user.getUsername(),
+                user.getPassword(),
+                mapRolesAuthorities(user.getRoles())
+        );
     }
-    private Collection<?extends GrantedAuthority> mapRolesAuthorities (Collection<Role> roles) {
-        return roles.stream().map(r->new SimpleGrantedAuthority(r.getName())).collect(Collectors.toList());
+
+    private Collection<? extends GrantedAuthority> mapRolesAuthorities (Collection<Role> roles) {
+        return roles.stream()
+                .map(r -> new SimpleGrantedAuthority(r.getName()))
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -61,23 +69,50 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void addUser(User user) {
+        // Шифруем пароль перед сохранением
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         userRepository.save(user);
+        System.out.println("User saved with roles: " + user.getRoles());
     }
+
     @Override
     @Transactional
     public void updateUser(User user) {
-        // Обновление данных пользователя
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-        userRepository.save(user);
+        User existingUser = userRepository.findById(user.getId()).orElse(null);
+        if (existingUser != null) {
+            // Обновляем данные
+            existingUser.setUsername(user.getUsername());
+            existingUser.setSurname(user.getSurname());
+            existingUser.setAge(user.getAge());
+            existingUser.setRoles(user.getRoles());
+
+            // Обновляем пароль только если он был изменен (и не пустой)
+            String newPassword = user.getPassword();
+            if (newPassword != null && !newPassword.isEmpty()) {
+                // Проверяем, не является ли это уже зашифрованным паролем
+                // BCrypt пароль начинается с $2a$ и имеет длину 60 символов
+                if (!newPassword.startsWith("$2a$") || newPassword.length() != 60) {
+                    // Это новый пароль - шифруем
+                    existingUser.setPassword(passwordEncoder.encode(newPassword));
+                    System.out.println("Password updated (encrypted)");
+                } else {
+                    // Это уже зашифрованный пароль
+                    existingUser.setPassword(newPassword);
+                    System.out.println("Password kept as is (already encrypted)");
+                }
+            } else {
+                System.out.println("Password not changed");
+            }
+
+            userRepository.save(existingUser);
+            System.out.println("User updated successfully with roles: " + existingUser.getRoles());
+        }
     }
 
     @Override
     @Transactional
     public void deleteUserById(Long id) {
-        User user = findById(id);
-        if (user != null) {
-            userRepository.deleteById(id);
-        }
+        userRepository.deleteById(id);
+        System.out.println("User deleted with ID: " + id);
     }
 }
