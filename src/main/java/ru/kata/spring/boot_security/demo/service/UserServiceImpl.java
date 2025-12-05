@@ -12,32 +12,39 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.kata.spring.boot_security.demo.entities.Role;
 import ru.kata.spring.boot_security.demo.entities.User;
+import ru.kata.spring.boot_security.demo.repositories.RoleRepository;
 import ru.kata.spring.boot_security.demo.repositories.UserRepository;
-import java.util.Collection;
-import java.util.List;
+
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
 public class UserServiceImpl implements UserService {
+
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Autowired
-    public UserServiceImpl(UserRepository userRepository, @Lazy PasswordEncoder passwordEncoder){
+    public UserServiceImpl(UserRepository userRepository,
+                           RoleRepository roleRepository,
+                           @Lazy PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
-
-    public User findByUsername (String username) {
+    @Override
+    @Transactional(readOnly = true)
+    public User findByUsername(String username) {
         return userRepository.findByUsername(username);
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = findByUsername(username);
-        if (user==null) {
+        if (user == null) {
             throw new UsernameNotFoundException(String.format("User '%s' not found", username));
         }
 
@@ -48,20 +55,20 @@ public class UserServiceImpl implements UserService {
         );
     }
 
-    private Collection<? extends GrantedAuthority> mapRolesAuthorities (Collection<Role> roles) {
+    private Collection<? extends GrantedAuthority> mapRolesAuthorities(Collection<Role> roles) {
         return roles.stream()
                 .map(r -> new SimpleGrantedAuthority(r.getName()))
                 .collect(Collectors.toList());
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public List<User> index() {
         return userRepository.findAll();
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public User findById(Long id) {
         return userRepository.findById(id).orElse(null);
     }
@@ -77,6 +84,29 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    public void addUserWithRoles(User user, List<Long> selectedRoles) {
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        // Обрабатываем роли
+        Set<Role> roles = new HashSet<>();
+        if (selectedRoles != null && !selectedRoles.isEmpty()) {
+            for (Long roleId : selectedRoles) {
+                roleRepository.findById(roleId).ifPresent(roles::add);
+            }
+        }
+        // Если не выбрано ни одной роли -  USER по умолчанию
+        if (roles.isEmpty()) {
+            Role userRole = roleRepository.findByName("ROLE_USER");
+            if (userRole != null) {
+                roles.add(userRole);
+            }
+        }
+
+        user.setRoles(roles);
+        userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
     public void updateUser(User user) {
         User existingUser = userRepository.findById(user.getId()).orElse(null);
         if (existingUser != null) {
@@ -86,7 +116,7 @@ public class UserServiceImpl implements UserService {
             existingUser.setAge(user.getAge());
             existingUser.setRoles(user.getRoles());
 
-            // Обновляем пароль только если он был изменен (и не пустой)
+            // Обновляем пароль только если он был изменен
             String newPassword = user.getPassword();
             if (newPassword != null && !newPassword.isEmpty()) {
                 // Проверяем, не является ли это уже зашифрованным паролем
@@ -96,7 +126,6 @@ public class UserServiceImpl implements UserService {
                     existingUser.setPassword(passwordEncoder.encode(newPassword));
                     System.out.println("Password updated (encrypted)");
                 } else {
-                    // Это уже зашифрованный пароль
                     existingUser.setPassword(newPassword);
                     System.out.println("Password kept as is (already encrypted)");
                 }
@@ -111,8 +140,52 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    public void updateUserWithRoles(Long userId, User userData, List<Long> selectedRoles) {
+        User existingUser = userRepository.findById(userId).orElse(null);
+        if (existingUser != null) {
+            // Сохраняем текущий пароль
+            String currentPassword = existingUser.getPassword();
+            existingUser.setUsername(userData.getUsername());
+            existingUser.setSurname(userData.getSurname());
+            existingUser.setAge(userData.getAge());
+            // Обновляем пароль только если был введен новый
+            if (userData.getPassword() != null && !userData.getPassword().trim().isEmpty()) {
+                String newPassword = userData.getPassword();
+
+                if (!newPassword.startsWith("$2a$") || newPassword.length() != 60) {
+
+                    existingUser.setPassword(passwordEncoder.encode(newPassword));
+                } else {
+
+                    existingUser.setPassword(newPassword);
+                }
+            } else {
+
+                existingUser.setPassword(currentPassword);
+            }
+
+            // ОБНОВЛЯЕМ РОЛИ
+            Set<Role> roles = new HashSet<>();
+            if (selectedRoles != null && !selectedRoles.isEmpty()) {
+                for (Long roleId : selectedRoles) {
+                    roleRepository.findById(roleId).ifPresent(roles::add);
+                }
+            }
+
+            existingUser.setRoles(roles);
+            userRepository.save(existingUser);
+        }
+    }
+
+    @Override
+    @Transactional
     public void deleteUserById(Long id) {
         userRepository.deleteById(id);
-        System.out.println("User deleted with ID: " + id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Role> getAllRoles() {
+        return roleRepository.findAll();
     }
 }
