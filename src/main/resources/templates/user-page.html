@@ -6,8 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>User information-page</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <meta name="_csrf" th:content="${_csrf.token}"/>
-    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
     <style>
         body {
             padding-top: 20px;
@@ -111,88 +109,161 @@
             background-color: #f8f9fa;
             font-weight: 600;
         }
+
+        .loading-spinner {
+            text-align: center;
+            padding: 20px;
+        }
     </style>
 </head>
 <body>
-<!-- Верхняя панель с user info и logout -->
 <div class="container-fluid">
     <div class="header-top">
         <div class="d-flex justify-content-between align-items-center">
-            <!-- Левый блок: заголовок -->
             <div>
                 <h4 class="mb-0">User information-page</h4>
             </div>
-
-            <!-- Правый блок: user info + logout -->
             <div class="user-info-header">
                 <div class="text-end">
                     <div class="user-email">
-                        <span th:text="${user.username}"></span> with roles:
+                        <!-- Используем Thymeleaf для имени пользователя -->
+                        <span id="currentUsername" th:text="${currentUsername}"></span> with roles:
                         <span class="user-roles">
-                            <span th:each="role : ${user.roles}">
-                                <span th:if="${role.name == 'ROLE_ADMIN'}" class="badge bg-primary role-badge">ADMIN</span>
-                                <span th:if="${role.name == 'ROLE_USER'}" class="badge bg-secondary role-badge">USER</span>
-                            </span>
+                            <span sec:authorize="hasRole('ADMIN')" class="badge bg-primary role-badge">ADMIN</span>
+                            <span sec:authorize="hasRole('USER')" class="badge bg-secondary role-badge">USER</span>
                         </span>
                     </div>
                 </div>
                 <form th:action="@{/logout}" method="post" class="mb-0">
-                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                     <button type="submit" class="btn btn-outline-secondary btn-sm logout-btn">Logout</button>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- Основной контент с левой панелью -->
     <div class="layout-container">
-        <!-- Левая панель с ролевыми вкладками -->
         <div class="left-sidebar">
             <h6>Role Navigation</h6>
             <div class="role-tabs-left">
-                <!-- Для пользователей с ролью ADMIN показываем обе вкладки -->
                 <a sec:authorize="hasRole('ADMIN')" href="/admin" class="role-tab-left">ADMIN</a>
                 <a href="/user" class="role-tab-left active">USER</a>
             </div>
         </div>
 
-        <!-- Основной контент -->
         <div class="main-content">
             <div class="user-details-card">
                 <h5 class="mb-3">About user</h5>
-                <div class="table-responsive">
-                    <table class="table table-bordered">
-                        <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>First Name</th>
-                            <th>Last Name</th>
-                            <th>Age</th>
-                            <th>Role</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr>
-                            <td th:text="${user.id}"></td>
-                            <td th:text="${user.username}"></td>
-                            <td th:text="${user.surname}"></td>
-                            <td th:text="${user.age}"></td>
-                            <td>
-                                <div th:each="role : ${user.roles}">
-                                    <span th:if="${role.name == 'ROLE_ADMIN'}" class="badge bg-primary">ADMIN</span>
-                                    <span th:if="${role.name == 'ROLE_USER'}" class="badge bg-secondary">USER</span>
-                                </div>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
+                <div id="loadingSpinner" class="loading-spinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading user information...</p>
+                </div>
+                <div id="userTableContainer" style="display: none;">
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>First Name</th>
+                                <th>Last Name</th>
+                                <th>Age</th>
+                                <th>Role</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr id="userInfoRow">
+                                <td id="userId"></td>
+                                <td id="userFirstName"></td>
+                                <td id="userLastName"></td>
+                                <td id="userAge"></td>
+                                <td id="userRoles"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+    class UserInfoManager {
+        constructor() {
+            this.apiUrl = '/api';
+            this.currentUsername = document.getElementById('currentUsername').textContent.trim();
+            this.init();
+        }
+
+        async init() {
+            if (!this.currentUsername) {
+                this.showError('Username not found. Please log in again.');
+                return;
+            }
+
+            await this.loadCurrentUserInfo();
+        }
+
+        async loadCurrentUserInfo() {
+            try {
+                const response = await fetch(`${this.apiUrl}`);
+                if (!response.ok) {
+                    throw new Error('Failed to load users');
+                }
+
+                const users = await response.json();
+                const currentUser = users.find(user => user.username === this.currentUsername);
+
+                if (currentUser) {
+                    this.renderUserInfo(currentUser);
+                } else {
+                    this.showError('User not found in database');
+                }
+            } catch (error) {
+                console.error('Error loading user info:', error);
+                this.showError('Error loading user information: ' + error.message);
+            }
+        }
+
+        renderUserInfo(user) {
+            document.getElementById('userId').textContent = user.id;
+            document.getElementById('userFirstName').textContent = user.username;
+            document.getElementById('userLastName').textContent = user.surname;
+            document.getElementById('userAge').textContent = user.age;
+
+            const rolesContainer = document.getElementById('userRoles');
+            rolesContainer.innerHTML = user.roles.map(role => {
+                return role.name === 'ROLE_ADMIN'
+                    ? '<span class="badge bg-primary me-1">ADMIN</span>'
+                    : '<span class="badge bg-secondary me-1">USER</span>';
+            }).join('');
+
+            document.getElementById('loadingSpinner').style.display = 'none';
+            document.getElementById('userTableContainer').style.display = 'block';
+        }
+
+        showError(message) {
+            document.getElementById('loadingSpinner').style.display = 'none';
+
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert alert-danger alert-dismissible fade show';
+            alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+
+            const mainContent = document.querySelector('.main-content');
+            mainContent.prepend(alertDiv);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        window.userInfoManager = new UserInfoManager();
+    });
+</script>
 </body>
 </html>
